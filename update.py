@@ -108,6 +108,7 @@ def main():
             if old.get(key, {}).get("h"):
                 fng[key] = old[key]
     write("fng.json", fng)
+    print("공탐지수 이력:", {k: (v["h"][0][0], len(v["h"])) for k, v in fng.items() if v.get("h")})
     write("manifest.json", {"app": "timing-board", "updated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                             "names": available, "stale": stale})
     page = page.replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta name="robots" content="noindex">', 1)

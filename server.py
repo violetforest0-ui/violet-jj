@@ -79,7 +79,10 @@ def day(ts):
 
 def fear_greed():
     def stocks():
-        raw = fetch(CNN, 600, BROWSER)
+        try:  # 날짜를 붙이면 더 긴 이력을 줌. 안 되면 기본 1년치
+            raw = fetch(CNN + "/2021-01-04", 600, BROWSER)
+        except (OSError, ValueError):
+            raw = fetch(CNN, 600, BROWSER)
         out = {day(p["x"] / 1000): round(p["y"]) for p in raw["fear_and_greed_historical"]["data"]}
         now = raw["fear_and_greed"]
         out[str(now["timestamp"])[:10]] = round(now["score"])
