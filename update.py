@@ -113,7 +113,37 @@ def main():
                             "names": available, "stale": stale})
     page = page.replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta name="robots" content="noindex">', 1)
     (OUT / "index.html").write_text(page, encoding="utf-8")
+    try:
+        panic_log(data)
+    except (OSError, ValueError, KeyError, IndexError, StopIteration) as e:
+        print("공포신호 기록 건너뜀:", type(e).__name__, e)
     print(f"완료: 새로 받음 {fresh}, 실패 {len(stale)} {stale}")
+
+
+def panic_log(data):
+    """VIX 35 이상, 공탐지수 12 이하였던 과거 날짜와 이후 성과를 실행 기록에 남김"""
+    def load(name):
+        return json.loads((data / name).read_text(encoding="utf-8"))
+    fg = dict(map(tuple, load("fng.json")["us"]["h"]))
+    vix = {b[0]: b[4] for b in load("_VIX.json")["bars"]}
+    index = {n: load(file_name(n))["bars"] for n in ("^GSPC", "^IXIC", "QLD", "TQQQ")}
+    days = [b[0] for b in index["^GSPC"] if b[0] in fg and b[0] in vix]
+    a = [d for d in days if vix[d] >= 35]
+    b = [d for d in days if fg[d] <= 12]
+    print("공포신호 기간", days[0], days[-1], "| VIX만", len(a), a, "| 공탐만", len(b), b)
+    last = -99
+    for i, day in enumerate(days):
+        if day in a and day in b:
+            if i - last > 20:
+                out = []
+                for name, bars in index.items():
+                    k = next(j for j, x in enumerate(bars) if x[0] == day)
+                    p = bars[k][4]
+                    f = [f"{(bars[k + n][4] / p - 1) * 100:+.1f}" if k + n < len(bars) else "-" for n in (20, 60, 120)]
+                    low = min([p] + [x[3] for x in bars[k + 1:k + 61]])
+                    out.append(f"{name} {'/'.join(f)} 최저 {(low / p - 1) * 100:+.1f}")
+                print("공포신호", day, f"VIX {vix[day]:.1f} 공탐 {fg[day]}", *out, sep=" | ")
+            last = i
 
 
 PAUSE = float(os.environ.get("PAUSE", "0.5"))
