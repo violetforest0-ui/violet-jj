@@ -44,8 +44,8 @@ def fetch(path, ttl=None, headers=None):
 
 
 def chart(symbol, interval):
-    span = "3mo" if interval == "60m" else "5y"
-    raw = fetch(f"/v8/finance/chart/{urllib.parse.quote(symbol)}?range={span}&interval={interval}")
+    span = {"60m": "range=3mo", "1d": "range=5y"}.get(interval) or f"period1=0&period2={int(time.time() // 3600 * 3600)}"
+    raw = fetch(f"/v8/finance/chart/{urllib.parse.quote(symbol)}?{span}&interval={interval}")
     res = (raw.get("chart", {}).get("result") or [None])[0]
     if not res or not res.get("timestamp"):
         raise LookupError("시세가 없는 종목입니다")
@@ -118,7 +118,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, {"app": "timing-board"})
             elif url.path == "/api/chart":
                 symbol, interval = arg.get("symbol", ""), arg.get("interval", "1d")
-                if not SYMBOL.match(symbol) or interval not in ("1d", "60m"):
+                if not SYMBOL.match(symbol) or interval not in ("1d", "60m", "1wk", "1mo"):
                     return self.reply(400, {"error": "잘못된 종목 코드입니다"})
                 self.reply(200, {"bars": chart(symbol, interval)})
             elif url.path == "/api/fng":

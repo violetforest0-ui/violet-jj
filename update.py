@@ -39,6 +39,10 @@ def file_name(sym):
     return re.sub(r"[^A-Za-z0-9.-]", "_", sym) + ".json"
 
 
+def trim(bars):
+    return [[b[0], *(float(f"{v:.7g}") for v in b[1:5]), int(b[5])] for b in bars]
+
+
 def previous(name):
     if not OLD:
         return None
@@ -72,7 +76,7 @@ def main():
                 time.sleep(PAUSE * 6 * (attempt + 1))
         if bars:
             fresh += 1
-            obj = {"bars": [[b[0], *(float(f"{v:.7g}") for v in b[1:5]), int(b[5])] for b in bars]}
+            obj = {"bars": trim(bars)}
         else:
             obj = previous(file_name(sym))
             stale.append(sym)
@@ -80,6 +84,19 @@ def main():
             write(file_name(sym), obj)
             available[sym] = names.get(sym, sym)
         time.sleep(PAUSE)
+    for sym in available:  # 주봉·월봉 긴 이력 (SCR 과거 성과용)
+        if sym not in names:
+            continue
+        name, obj = "L_" + file_name(sym), {}
+        try:
+            for key, interval in (("w", "1wk"), ("m", "1mo")):
+                obj[key] = trim(server.chart(sym, interval))
+                time.sleep(PAUSE)
+        except (OSError, ValueError, LookupError, KeyError, TypeError) as e:
+            print(f"{sym} 긴 이력: {type(e).__name__} {e}")
+            obj = previous(name)
+        if obj:
+            write(name, obj)
     if not fresh:
         sys.exit("시세를 하나도 받지 못했습니다. 기존 페이지를 그대로 둡니다.")
 
