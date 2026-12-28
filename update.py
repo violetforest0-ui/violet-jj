@@ -121,29 +121,31 @@ def main():
 
 
 def panic_log(data):
-    """VIX 35 이상, 공탐지수 12 이하였던 과거 날짜와 이후 성과를 실행 기록에 남김"""
+    """VIX·공탐지수 기준별로 과거 신호와 이후 성과를 실행 기록에 남김"""
     def load(name):
         return json.loads((data / name).read_text(encoding="utf-8"))
     fg = dict(map(tuple, load("fng.json")["us"]["h"]))
     vix = {b[0]: b[4] for b in load("_VIX.json")["bars"]}
     index = {n: load(file_name(n))["bars"] for n in ("^GSPC", "^IXIC", "QLD", "TQQQ")}
+    at = {n: {b[0]: k for k, b in enumerate(bars)} for n, bars in index.items()}
     days = [b[0] for b in index["^GSPC"] if b[0] in fg and b[0] in vix]
-    a = [d for d in days if vix[d] >= 35]
-    b = [d for d in days if fg[d] <= 12]
-    print("공포신호 기간", days[0], days[-1], "| VIX만", len(a), a, "| 공탐만", len(b), b)
-    last = -99
-    for i, day in enumerate(days):
-        if day in a and day in b:
-            if i - last > 20:
-                out = []
-                for name, bars in index.items():
-                    k = next(j for j, x in enumerate(bars) if x[0] == day)
-                    p = bars[k][4]
-                    f = [f"{(bars[k + n][4] / p - 1) * 100:+.1f}" if k + n < len(bars) else "-" for n in (20, 60, 120)]
-                    low = min([p] + [x[3] for x in bars[k + 1:k + 61]])
-                    out.append(f"{name} {'/'.join(f)} 최저 {(low / p - 1) * 100:+.1f}")
-                print("공포신호", day, f"VIX {vix[day]:.1f} 공탐 {fg[day]}", *out, sep=" | ")
-            last = i
+    for name, bars in index.items():
+        c = [b[4] for b in bars]
+        avg = [sum((c[k + n] / c[k] - 1) * 100 for k in range(len(c) - n)) / (len(c) - n) for n in (20, 60, 120)]
+        print("공포신호 평소", name, "/".join(f"{x:+.1f}" for x in avg))
+    for hi, lo in ((35, 12), (30, 20)):
+        hit = [i for i, d in enumerate(days) if vix[d] >= hi and fg[d] <= lo]
+        first = [i for k, i in enumerate(hit) if not k or i - hit[k - 1] > 20]
+        print(f"공포신호 [{hi}/{lo}] {days[0]}~{days[-1]} {len(hit)}일, {len(first)}번")
+        for i in first:
+            day, out = days[i], []
+            for name, bars in index.items():
+                k = at[name][day]
+                p = bars[k][4]
+                f = [f"{(bars[k + n][4] / p - 1) * 100:+.1f}" if k + n < len(bars) else "-" for n in (20, 60, 120)]
+                low = min([p] + [x[3] for x in bars[k + 1:k + 61]])
+                out.append(f"{name} {'/'.join(f)} 최저 {(low / p - 1) * 100:+.1f} 현재 {(bars[-1][4] / p - 1) * 100:+.1f}")
+            print(f"공포신호 [{hi}/{lo}]", day, f"VIX {vix[day]:.1f} 공탐 {fg[day]}", *out, sep=" | ")
 
 
 PAUSE = float(os.environ.get("PAUSE", "0.5"))
